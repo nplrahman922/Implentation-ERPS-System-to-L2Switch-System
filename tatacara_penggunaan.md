@@ -231,7 +231,7 @@ Script ini mendaftarkan:
 - **sw-bpn** (172.20.20.2)
 - **sw-smd** (172.20.20.3)
 - **sw-btg** (172.20.20.4)
-- **sw-me-kaltim** (172.20.20.5)
+- **sw-me-kaltim** (172.20.20.7)
 - **Map Name:** Kaltim ERPS Ring - Metro Ethernet
 - **Host Group:** Kaltim ERPS Ring
 
