@@ -1,0 +1,50 @@
+# ─────────────────────────────────────────────────────────────
+#  ERPS Ring Configuration — Kaltim Metro Ethernet
+#  File ini dibaca oleh erps_daemon.py dan erps-comparison-test.sh
+# ─────────────────────────────────────────────────────────────
+
+# Kredensial SSH default SR Linux (containerlab)
+ssh:
+  username: admin
+  password: NokiaSrl1!
+  device_type: nokia_srl
+  timeout: 15
+
+# Topologi Ring
+ring:
+  name: "Kaltim ERPS Ring"
+
+  # Node-node dalam ring, dengan IP manajemen dan port
+  nodes:
+    sw-bpn:
+      host: 172.20.20.2
+      description: "SW-Balikpapan (ME)"
+      role: rpl_owner            # Node ini yang mengelola RPL blocking
+      primary_port: ethernet-1/1  # Ke sw-smd
+      rpl_port: ethernet-1/2      # Ke sw-btg (Ring Protection Link)
+
+    sw-smd:
+      host: 172.20.20.3
+      description: "SW-Samarinda (ME)"
+      role: normal                # Tanpa ERPS daemon (untuk perbandingan)
+      primary_port: ethernet-1/1  # Ke sw-bpn
+      rpl_port: ethernet-1/2      # Ke sw-btg
+
+    sw-btg:
+      host: 172.20.20.4
+      description: "SW-Bontang (ME)"
+      role: normal
+      primary_port: ethernet-1/1  # Ke sw-smd
+      rpl_port: ethernet-1/2      # Ke sw-bpn
+
+  # Link ring (untuk referensi)
+  links:
+    - [sw-bpn:e1-1, sw-smd:e1-1]
+    - [sw-smd:e1-2, sw-btg:e1-1]
+    - [sw-btg:e1-2, sw-bpn:e1-2]
+
+# ERPS Daemon Settings
+erps:
+  poll_interval: 2.0    # Detik antara pengecekan status
+  wtr_time: 10.0        # Wait-To-Restore timer (detik)
+  hold_off_time: 0.5    # Hold-off sebelum switchover (detik)

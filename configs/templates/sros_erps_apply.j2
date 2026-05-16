@@ -1,0 +1,23 @@
+! Konfigurasi ERPS (ITU-T G.8032) untuk Router Nokia SR OS Asli
+! Berlaku untuk perangkat seperti Nokia 7750 SR, 7450 ESS, dan 7250 IXR.
+
+configure
+  eth-ring {{ ring_id }}
+    description "{{ description }}"
+    revert-time {{ wtr_time }}
+    guard-time 5
+    ccm-hold-time down 100 up 200
+    
+    path-a {{ primary_port }} raps-tag {{ vlan_id }}
+    path-b {{ rpl_port }} raps-tag {{ vlan_id }}
+    
+    {% if role == 'rpl_owner' %}
+    rpl-node owner
+    rpl-port path-b
+    {% else %}
+    rpl-node normal
+    {% endif %}
+    
+    no shutdown
+  exit
+exit

@@ -1,0 +1,47 @@
+name: kaltim-erps
+topology:
+  nodes:
+    sw-bpn:
+      kind: nokia_srlinux
+      image: ghcr.io/nokia/srlinux:latest
+      mgmt-ipv4: 172.20.20.2
+      exec:
+        - tc qdisc add dev e1-1 root netem delay 5ms
+        - tc qdisc add dev e1-2 root netem delay 10ms
+        - bash -c 'echo -e "enter candidate\nset / system snmp community public\nset / system snmp network-instance mgmt admin-state enable\ncommit now" | sr_cli'
+    sw-smd:
+      kind: nokia_srlinux
+      image: ghcr.io/nokia/srlinux:latest
+      mgmt-ipv4: 172.20.20.3
+      exec:
+        - tc qdisc add dev e1-1 root netem delay 5ms
+        - tc qdisc add dev e1-2 root netem delay 5ms
+        - bash -c 'echo -e "enter candidate\nset / system snmp community public\nset / system snmp network-instance mgmt admin-state enable\ncommit now" | sr_cli'
+    sw-btg:
+      kind: nokia_srlinux
+      image: ghcr.io/nokia/srlinux:latest
+      mgmt-ipv4: 172.20.20.4
+      exec:
+        - tc qdisc add dev e1-1 root netem delay 5ms
+        - tc qdisc add dev e1-2 root netem delay 10ms
+        - bash -c 'echo -e "enter candidate\nset / system snmp community public\nset / system snmp network-instance mgmt admin-state enable\ncommit now" | sr_cli'
+    sw-me-kaltim:
+      kind: nokia_srlinux
+      image: ghcr.io/nokia/srlinux:latest
+      mgmt-ipv4: 172.20.20.7
+      exec:
+        - bash -c 'echo -e "enter candidate\nset / system snmp community public\nset / system snmp network-instance mgmt admin-state enable\ncommit now" | sr_cli'
+
+  links:
+    # Segmen 1: Balikpapan ke Samarinda
+    - endpoints: ["sw-bpn:e1-1", "sw-smd:e1-1"]
+
+    # Segmen 2: Samarinda ke Bontang
+    - endpoints: ["sw-smd:e1-2", "sw-btg:e1-1"]
+
+    # Segmen 3: Bontang ke Balikpapan (Menutup Ring)
+    - endpoints: ["sw-btg:e1-2", "sw-bpn:e1-2"]
+
+    # --- Koneksi Eksternal / Metro Ethernet ---
+    # Uplink jaringan ERPS ke Metro Kaltim via Balikpapan
+    - endpoints: ["sw-bpn:e1-3", "sw-me-kaltim:e1-1"]

@@ -1,0 +1,8 @@
+! Perintah untuk melepas/menghapus konfigurasi ERPS di Nokia SR OS Asli
+
+configure
+  eth-ring {{ ring_id }}
+    shutdown
+  exit
+  no eth-ring {{ ring_id }}
+exit
