@@ -61,6 +61,8 @@ docker compose up -d
 
 ### Step 3: Jalankan ERPS Daemon — L2SW (sama dengan Percobaan_2)
 
+> **💡 Catatan:** Pastikan kamu sudah mengaktifkan *virtual environment* (`source /home/enbee/network-lab/Percobaan_2/venv/bin/activate`) di terminal masing-masing sebelum menjalankan *daemon* ini agar *library* Python-nya terbaca.
+
 ```bash
 # Di terminal terpisah masing-masing:
 python3 /home/enbee/network-lab/Percobaan_2/scripts/erps_daemon.py --node sw3 \

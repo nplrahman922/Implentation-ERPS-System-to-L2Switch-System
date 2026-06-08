@@ -114,20 +114,29 @@ docker compose up -d
 docker compose logs -f zabbix-server | grep "Zabbix Server started"
 ```
 
-### Step 3: Setup Monitoring Zabbix
+### Step 3: Setup Monitoring Zabbix & Virtual Environment
+
+Sangat disarankan (dan di beberapa sistem Linux modern, diwajibkan) untuk menggunakan Python *Virtual Environment* (venv) agar instalasi paket tidak bentrok.
 
 ```bash
-# Install dependencies
+cd /home/enbee/network-lab/Percobaan_2
+
+# Buat dan aktifkan virtual environment (venv)
+python3 -m venv venv
+source venv/bin/activate
+
+# Install dependencies ke dalam venv
 pip install requests pyyaml netmiko
 
 # Auto-setup hosts & network map via Zabbix API
-cd /home/enbee/network-lab/Percobaan_2
 python3 scripts/setup_zabbix.py --wait
 ```
 
 Akses Zabbix UI: **http://localhost:8080**  
 Login: `Admin` / `zabbix`  
 Network Map: **Monitoring > Maps > FTTM Ring Intersite — ERPS Topology**
+
+> **💡 Catatan Port Zabbix:** Jika kamu tidak bisa mengakses Zabbix di browser, port tersebut mungkin sedang digunakan aplikasi lain atau belum terekspos. Untuk memastikannya, jalankan perintah `docker ps | grep zabbix-web` di terminal. Kamu akan melihat mapping port yang aktif (misal: `0.0.0.0:8080->8080/tcp`). Jika port bentrok, kamu bisa mengubahnya di file `Percobaan_2/zabbix-docker/docker-compose.yml` pada bagian `ports: - "8080:8080"`.
 
 ### Step 4: Jalankan ERPS Daemon (di terminal terpisah, satu per node)
 
