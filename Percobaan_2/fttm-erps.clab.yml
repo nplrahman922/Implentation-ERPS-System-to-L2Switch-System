@@ -1,0 +1,199 @@
+name: fttm-erps-ring
+
+# =================================================================
+# Percobaan 2 — EXP-01: ERPS enabled in L2SW only
+# Topologi Ring Intersite FTTM (berdasarkan Lab Trial Paper)
+# =================================================================
+#
+# Topologi ERPS Ring (9 node total):
+#
+#  [MSA-1 NE40]──────────────────────────[MSA-2 NE40]
+#   port 9/3 ke SW1                        port 20/4 ke SW4
+#   port 9/4 ke AN6000                     port 20/3 ke AN5116
+#       │                                       │
+#  [OLT-AN6000]─[SW3 OWNER]─[SW1]─[SW2 NBOR]─[SW4]─[OLT-AN5116]
+#                    │                  │
+#                 1/0/6 ══════ 1/0/12 (RPL LINK — BLOCKED)
+#
+# Image: ghcr.io/nokia/srlinux — GRATIS untuk lab/edukatif
+# Ref: Nokia SR Linux Community Edition (no license fee)
+# Doc: https://learn.srlinux.dev/
+# =================================================================
+
+topology:
+  defaults:
+    kind: nokia_srlinux
+
+  nodes:
+    # ─────────────────────────────────────────────────────────────
+    # ERPS Ring Members — L2 Switches (Fiberhome FHS 5800)
+    # Disimulasikan oleh Nokia SR Linux (gratis)
+    # ─────────────────────────────────────────────────────────────
+
+    # SW3 — RPL OWNER (port e1-3 = RPL port 1/0/6, akan di-BLOCK)
+    sw3:
+      image: ghcr.io/nokia/srlinux:latest
+      mgmt-ipv4: 172.20.20.2
+      labels:
+        role: rpl-owner
+        device: "Fiberhome FHS5800 SW3"
+      exec:
+        - tc qdisc add dev e1-1 root netem delay 2ms   # link AN6000
+        - tc qdisc add dev e1-2 root netem delay 2ms   # link SW1
+        - tc qdisc add dev e1-3 root netem delay 2ms   # RPL link ke SW2
+        - bash -c 'echo -e "enter candidate\nset / system snmp community public\nset / system snmp network-instance mgmt admin-state enable\ncommit now" | sr_cli'
+
+    # SW2 — RPL NEIGHBOR (port e1-3 = RPL port 1/0/12, akan di-BLOCK)
+    sw2:
+      image: ghcr.io/nokia/srlinux:latest
+      mgmt-ipv4: 172.20.20.3
+      labels:
+        role: rpl-neighbor
+        device: "Fiberhome FHS5800 SW2"
+      exec:
+        - tc qdisc add dev e1-1 root netem delay 2ms   # link SW1
+        - tc qdisc add dev e1-2 root netem delay 2ms   # link SW4
+        - tc qdisc add dev e1-3 root netem delay 2ms   # RPL link ke SW3
+        - bash -c 'echo -e "enter candidate\nset / system snmp community public\nset / system snmp network-instance mgmt admin-state enable\ncommit now" | sr_cli'
+
+    # SW1 — Normal Node (role=none)
+    sw1:
+      image: ghcr.io/nokia/srlinux:latest
+      mgmt-ipv4: 172.20.20.4
+      labels:
+        role: normal
+        device: "Fiberhome FHS5800 SW1"
+      exec:
+        - tc qdisc add dev e1-1 root netem delay 2ms
+        - tc qdisc add dev e1-2 root netem delay 2ms
+        - bash -c 'echo -e "enter candidate\nset / system snmp community public\nset / system snmp network-instance mgmt admin-state enable\ncommit now" | sr_cli'
+
+    # SW4 — Normal Node (role=none)
+    sw4:
+      image: ghcr.io/nokia/srlinux:latest
+      mgmt-ipv4: 172.20.20.5
+      labels:
+        role: normal
+        device: "Fiberhome FHS5800 SW4"
+      exec:
+        - tc qdisc add dev e1-1 root netem delay 2ms
+        - tc qdisc add dev e1-2 root netem delay 2ms
+        - bash -c 'echo -e "enter candidate\nset / system snmp community public\nset / system snmp network-instance mgmt admin-state enable\ncommit now" | sr_cli'
+
+    # ─────────────────────────────────────────────────────────────
+    # OLT Nodes (Fiberhome AN6000 & AN5116)
+    # EXP-01: Pass-through saja (ERPS tidak aktif)
+    # EXP-02: ERPS aktif dengan role=none
+    # ─────────────────────────────────────────────────────────────
+
+    # OLT-1 — Fiberhome AN6000 (pass-through di EXP-01)
+    olt-an6000:
+      image: ghcr.io/nokia/srlinux:latest
+      mgmt-ipv4: 172.20.20.6
+      labels:
+        role: passthrough
+        device: "Fiberhome AN6000 OLT-1"
+      exec:
+        - tc qdisc add dev e1-1 root netem delay 3ms   # ke SW3
+        - tc qdisc add dev e1-2 root netem delay 5ms   # ke MSA-1
+        - bash -c 'echo -e "enter candidate\nset / system snmp community public\nset / system snmp network-instance mgmt admin-state enable\ncommit now" | sr_cli'
+
+    # OLT-2 — Fiberhome AN5116 (pass-through di EXP-01)
+    olt-an5116:
+      image: ghcr.io/nokia/srlinux:latest
+      mgmt-ipv4: 172.20.20.7
+      labels:
+        role: passthrough
+        device: "Fiberhome AN5116 OLT-2"
+      exec:
+        - tc qdisc add dev e1-1 root netem delay 3ms   # ke SW4
+        - tc qdisc add dev e1-2 root netem delay 5ms   # ke MSA-2
+        - bash -c 'echo -e "enter candidate\nset / system snmp community public\nset / system snmp network-instance mgmt admin-state enable\ncommit now" | sr_cli'
+
+    # ─────────────────────────────────────────────────────────────
+    # Metro Access (Huawei NE40 MSA-1 & MSA-2)
+    # Berfungsi sebagai VSI/pass-through untuk R-APS
+    # ─────────────────────────────────────────────────────────────
+
+    # MSA-1 — Metro Akses 1 (Huawei NE40)
+    msa1:
+      image: ghcr.io/nokia/srlinux:latest
+      mgmt-ipv4: 172.20.20.8
+      labels:
+        role: metro-passthrough
+        device: "Huawei NE40 MSA-1"
+      exec:
+        - tc qdisc add dev e1-1 root netem delay 5ms   # ke OLT-AN6000
+        - tc qdisc add dev e1-2 root netem delay 5ms   # ke Metro-Svc
+        - tc qdisc add dev e1-3 root netem delay 2ms   # ke SW1 (uplink)
+        - bash -c 'echo -e "enter candidate\nset / system snmp community public\nset / system snmp network-instance mgmt admin-state enable\ncommit now" | sr_cli'
+
+    # MSA-2 — Metro Akses 2 (Huawei NE40)
+    msa2:
+      image: ghcr.io/nokia/srlinux:latest
+      mgmt-ipv4: 172.20.20.9
+      labels:
+        role: metro-passthrough
+        device: "Huawei NE40 MSA-2"
+      exec:
+        - tc qdisc add dev e1-1 root netem delay 5ms   # ke OLT-AN5116
+        - tc qdisc add dev e1-2 root netem delay 5ms   # ke Metro-Svc
+        - tc qdisc add dev e1-3 root netem delay 2ms   # ke SW4 (uplink)
+        - bash -c 'echo -e "enter candidate\nset / system snmp community public\nset / system snmp network-instance mgmt admin-state enable\ncommit now" | sr_cli'
+
+    # Metro Service — Huawei NE8000 (backbone)
+    metro-svc:
+      image: ghcr.io/nokia/srlinux:latest
+      mgmt-ipv4: 172.20.20.10
+      labels:
+        role: metro-backbone
+        device: "Huawei NE8000 Metro Service"
+      exec:
+        - bash -c 'echo -e "enter candidate\nset / system snmp community public\nset / system snmp network-instance mgmt admin-state enable\ncommit now" | sr_cli'
+
+  links:
+    # =============================================================
+    # ERPS RING PATH (Main Ring — Searah Jarum Jam)
+    # =============================================================
+
+    # Segmen 1: OLT-AN6000 ↔ SW3 (port 1/0/2 di paper)
+    - endpoints: ["olt-an6000:e1-1", "sw3:e1-1"]
+
+    # Segmen 2: SW3 ↔ SW1 (port 1/0/4 di paper)
+    - endpoints: ["sw3:e1-2", "sw1:e1-1"]
+
+    # Segmen 3: SW1 ↔ SW2 (ring path SW1 ke SW2)
+    - endpoints: ["sw1:e1-2", "sw2:e1-1"]
+
+    # Segmen 4: SW2 ↔ SW4 (port 1/0/14 arah SW4)
+    - endpoints: ["sw2:e1-2", "sw4:e1-1"]
+
+    # Segmen 5: SW4 ↔ OLT-AN5116 (port 1/0/16 di paper)
+    - endpoints: ["sw4:e1-2", "olt-an5116:e1-1"]
+
+    # Segmen 6: OLT-AN5116 ↔ MSA-2 (ring via metro)
+    - endpoints: ["olt-an5116:e1-2", "msa2:e1-1"]
+
+    # Segmen 7: MSA-2 ↔ Metro Service (backbone)
+    - endpoints: ["msa2:e1-2", "metro-svc:e1-1"]
+
+    # Segmen 8: Metro Service ↔ MSA-1
+    - endpoints: ["metro-svc:e1-2", "msa1:e1-1"]
+
+    # Segmen 9: MSA-1 ↔ OLT-AN6000 (menutup ring!)
+    - endpoints: ["msa1:e1-2", "olt-an6000:e1-2"]
+
+    # =============================================================
+    # RPL LINK — Akan di-BLOCK oleh ERPS daemon (normal state)
+    # SW3 port 1/0/6 ↔ SW2 port 1/0/12
+    # =============================================================
+    - endpoints: ["sw3:e1-3", "sw2:e1-3"]
+
+    # =============================================================
+    # UPLINK: MSA ke ring members (akses NodeB/traffic)
+    # =============================================================
+    # MSA-1 (port 9/3) ↔ SW1
+    - endpoints: ["msa1:e1-3", "sw1:e1-3"]
+
+    # MSA-2 (port 20/4) ↔ SW4
+    - endpoints: ["msa2:e1-3", "sw4:e1-3"]

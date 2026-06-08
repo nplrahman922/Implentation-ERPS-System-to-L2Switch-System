@@ -1,0 +1,108 @@
+name: fttm-erps-ring-exp02
+
+# =================================================================
+# Percobaan 3 — EXP-02: ERPS enabled in L2SW AND OLT
+# Topologi Ring Intersite FTTM (berdasarkan Lab Trial Paper)
+# =================================================================
+# Beda dengan Percobaan 2 (EXP-01):
+#   - OLT-AN6000 dan OLT-AN5116 JUGA ikut ERPS ring (role=none)
+#   - ERPS daemon dijalankan di OLT juga
+#   - Sesuai paper EXP-02: "ERPS protocol running normally.
+#     Metro only forward R-APS packet."
+# =================================================================
+
+topology:
+  defaults:
+    kind: nokia_srlinux
+
+  nodes:
+    # ── L2 Switches (FHS 5800) ───────────────────────────────────
+    sw3:
+      image: ghcr.io/nokia/srlinux:latest
+      mgmt-ipv4: 172.20.20.2
+      labels:
+        role: rpl-owner
+        experiment: EXP-02
+
+    sw2:
+      image: ghcr.io/nokia/srlinux:latest
+      mgmt-ipv4: 172.20.20.3
+      labels:
+        role: rpl-neighbor
+        experiment: EXP-02
+
+    sw1:
+      image: ghcr.io/nokia/srlinux:latest
+      mgmt-ipv4: 172.20.20.4
+      labels:
+        role: normal
+        experiment: EXP-02
+
+    sw4:
+      image: ghcr.io/nokia/srlinux:latest
+      mgmt-ipv4: 172.20.20.5
+      labels:
+        role: normal
+        experiment: EXP-02
+
+    # ── OLT Nodes (EXP-02: ERPS role=none, BUKAN passthrough) ────
+    # Paper EXP-02:
+    #   "ERPS role on the OLT is configured as none,
+    #    and the link-state port on the OLT remains in a forward state."
+    #   "FiberHome OLT supports only ERPS v1 (no Neighbor role support)"
+    olt-an6000:
+      image: ghcr.io/nokia/srlinux:latest
+      mgmt-ipv4: 172.20.20.6
+      labels:
+        role: erps-none      # EXP-02: ERPS aktif, role=none (bukan passthrough)
+        experiment: EXP-02
+        olt-model: AN6000
+        erps-version: v1     # OLT hanya support ERPSv1!
+
+    olt-an5116:
+      image: ghcr.io/nokia/srlinux:latest
+      mgmt-ipv4: 172.20.20.7
+      labels:
+        role: erps-none      # EXP-02: ERPS aktif, role=none
+        experiment: EXP-02
+        olt-model: AN5116
+        erps-version: v1     # OLT hanya support ERPSv1!
+
+    # ── Metro (NE40) — pass-through saja di EXP-02 ───────────────
+    msa1:
+      image: ghcr.io/nokia/srlinux:latest
+      mgmt-ipv4: 172.20.20.8
+      labels:
+        role: metro-passthrough
+        experiment: EXP-02
+
+    msa2:
+      image: ghcr.io/nokia/srlinux:latest
+      mgmt-ipv4: 172.20.20.9
+      labels:
+        role: metro-passthrough
+        experiment: EXP-02
+
+    metro-svc:
+      image: ghcr.io/nokia/srlinux:latest
+      mgmt-ipv4: 172.20.20.10
+      labels:
+        role: metro-backbone
+        experiment: EXP-02
+
+  links:
+    # Ring path — sama persis dengan EXP-01
+    - endpoints: ["olt-an6000:e1-1", "sw3:e1-1"]
+    - endpoints: ["sw3:e1-2", "sw1:e1-1"]
+    - endpoints: ["sw1:e1-2", "sw2:e1-1"]
+    - endpoints: ["sw2:e1-2", "sw4:e1-1"]
+    - endpoints: ["sw4:e1-2", "olt-an5116:e1-1"]
+    - endpoints: ["olt-an5116:e1-2", "msa2:e1-1"]
+    - endpoints: ["msa2:e1-2", "metro-svc:e1-1"]
+    - endpoints: ["metro-svc:e1-2", "msa1:e1-1"]
+    - endpoints: ["msa1:e1-2", "olt-an6000:e1-2"]
+    # RPL Link
+    - endpoints: ["sw3:e1-3", "sw2:e1-3"]
+    # Uplinks ke MSA
+    - endpoints: ["msa1:e1-3", "sw1:e1-3"]
+    - endpoints: ["msa2:e1-3", "sw4:e1-3"]

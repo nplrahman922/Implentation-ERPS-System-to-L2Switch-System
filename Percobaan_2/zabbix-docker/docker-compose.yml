@@ -1,0 +1,148 @@
+version: '3.8'
+
+# =================================================================
+# Zabbix Docker Stack — FTTM ERPS Ring Intersite Monitor
+# Network: clab-fttm-erps-ring (sama dengan containerlab!)
+# =================================================================
+# Stack ini HARUS dijalankan SETELAH containerlab berjalan,
+# agar bisa terhubung ke management network yang sama.
+#
+# Image alternatif open-source yang digunakan:
+#   - zabbix-server-mysql  : zabbix/zabbix-server-mysql (gratis/Apache 2.0)
+#   - zabbix-web-nginx-mysql: zabbix/zabbix-web-nginx-mysql (gratis)
+#   - MariaDB              : mariadb:10.11 (gratis, pengganti MySQL)
+#   - Zabbix-Agent2        : zabbix/zabbix-agent2 (gratis)
+# =================================================================
+
+services:
+
+  # ── Database (MariaDB — open-source MySQL alternative) ────────
+  zabbix-db:
+    image: mariadb:10.11
+    container_name: zabbix-db
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: zabbix
+      MYSQL_USER: zabbix
+      MYSQL_PASSWORD: zabbix_pass
+      MYSQL_ROOT_PASSWORD: root_pass
+      MYSQL_INITDB_SKIP_TZINFO: "yes"
+    volumes:
+      - zabbix-db-data:/var/lib/mysql
+    networks:
+      clab-fttm-erps-ring:
+        ipv4_address: 172.20.20.11
+    command: >
+      --character-set-server=utf8mb4
+      --collation-server=utf8mb4_bin
+      --default-authentication-plugin=mysql_native_password
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 20s
+      timeout: 10s
+      retries: 5
+
+  # ── Zabbix Server ─────────────────────────────────────────────
+  zabbix-server:
+    image: zabbix/zabbix-server-mysql:ubuntu-7.0-latest
+    container_name: zabbix-server
+    restart: unless-stopped
+    depends_on:
+      zabbix-db:
+        condition: service_healthy
+    environment:
+      DB_SERVER_HOST: 172.20.20.11
+      MYSQL_DATABASE: zabbix
+      MYSQL_USER: zabbix
+      MYSQL_PASSWORD: zabbix_pass
+      MYSQL_ROOT_PASSWORD: root_pass
+      ZBX_ENABLE_SNMP_TRAPS: "true"
+      ZBX_STARTSNMPTRAPPER: "1"
+      ZBX_TIMEOUT: "30"
+    volumes:
+      - zabbix-server-data:/var/lib/zabbix
+      - ./zabbix/alertscripts:/usr/lib/zabbix/alertscripts
+      - ./zabbix/externalscripts:/usr/lib/zabbix/externalscripts
+    networks:
+      clab-fttm-erps-ring:
+        ipv4_address: 172.20.20.12
+    ports:
+      - "10051:10051"
+    ulimits:
+      nproc: 65535
+      nofile:
+        soft: 20000
+        hard: 40000
+
+  # ── Zabbix Web UI (Nginx) ─────────────────────────────────────
+  zabbix-web:
+    image: zabbix/zabbix-web-nginx-mysql:ubuntu-7.0-latest
+    container_name: zabbix-web
+    restart: unless-stopped
+    depends_on:
+      - zabbix-server
+    environment:
+      DB_SERVER_HOST: 172.20.20.11
+      MYSQL_DATABASE: zabbix
+      MYSQL_USER: zabbix
+      MYSQL_PASSWORD: zabbix_pass
+      ZBX_SERVER_HOST: 172.20.20.12
+      ZBX_SERVER_PORT: "10051"
+      PHP_TZ: Asia/Makassar
+      ZBX_SERVER_NAME: "FTTM ERPS Ring Intersite Monitor"
+    networks:
+      clab-fttm-erps-ring:
+        ipv4_address: 172.20.20.13
+    ports:
+      - "8080:8080"   # Akses: http://localhost:8080 (admin/zabbix)
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+
+  # ── Zabbix Agent (untuk monitor host Linux/clab) ─────────────
+  zabbix-agent:
+    image: zabbix/zabbix-agent2:ubuntu-7.0-latest
+    container_name: zabbix-agent
+    restart: unless-stopped
+    environment:
+      ZBX_HOSTNAME: "containerlab-host"
+      ZBX_SERVER_HOST: 172.20.20.12
+      ZBX_SERVER_PORT: "10051"
+      ZBX_PASSIVE_ALLOW: "true"
+      ZBX_ACTIVE_ALLOW: "true"
+    volumes:
+      - /proc:/host/proc:ro
+      - /sys:/host/sys:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    network_mode: host
+    privileged: true
+
+  # ── SNMP Exporter (optional, untuk scrape SNMP dari SR Linux) ─
+  # Open-source: prometheus/snmp_exporter
+  snmp-exporter:
+    image: prom/snmp-exporter:latest
+    container_name: snmp-exporter
+    restart: unless-stopped
+    volumes:
+      - ./zabbix/snmp_exporter/snmp.yml:/etc/snmp_exporter/snmp.yml
+    networks:
+      clab-fttm-erps-ring:
+        ipv4_address: 172.20.20.14
+    ports:
+      - "9116:9116"
+
+volumes:
+  zabbix-db-data:
+    driver: local
+  zabbix-server-data:
+    driver: local
+
+# ── Network: GABUNG dengan network containerlab ────────────────
+# containerlab secara otomatis membuat network: clab-fttm-erps-ring
+# Network ini HARUS sudah ada sebelum docker-compose up!
+networks:
+  clab-fttm-erps-ring:
+    external: true    # Gunakan network yang dibuat containerlab
+    name: clab-fttm-erps-ring
